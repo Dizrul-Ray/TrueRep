@@ -1,0 +1,181 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  VENDOR
+  ORGANIZER
+  ADMIN
+}
+
+enum AppStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WAITLIST
+}
+
+enum Frequency {
+  DAILY
+  WEEKLY
+}
+
+enum ApplicationType {
+  IN_APP
+  EXTERNAL
+}
+
+model User {
+  id               String            @id @default(cuid())
+  email            String            @unique
+  role             Role?
+  createdAt        DateTime          @default(now())
+  vendorProfile    VendorProfile?
+  organizerProfile OrganizerProfile?
+  applications     Application[]
+  savedSearches    SavedSearch[]
+  reports          EventReport[]
+  subscriptions    Subscription[]
+  organizerEvents  Event[]           @relation("OrganizerEvents")
+  messages         Message[]
+}
+
+model VendorProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  displayName       String
+  bio               String?
+  categories        String[]
+  boothSize         String?
+  setupRequirements String?
+  website           String?
+  socialLinks       String[]
+  gallery           String[]
+  documents         Json?
+  roiNotes          String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model OrganizerProfile {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  orgName      String
+  contactEmail String
+  phone        String?
+  website      String?
+  socialLinks  String[]
+  logoUrl      String?
+  verified     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id                String          @id @default(cuid())
+  organizerId       String
+  title             String
+  description       String
+  startDate         DateTime
+  endDate           DateTime
+  deadline          DateTime
+  fee               Int
+  addressLine1      String
+  city              String
+  state             String
+  postalCode        String
+  lat               Float
+  lng               Float
+  indoor            Boolean         @default(false)
+  outdoor           Boolean         @default(true)
+  juried            Boolean         @default(false)
+  electricity       Boolean         @default(false)
+  categories        String[]
+  amenities         String[]
+  rules             String?
+  applicationType   ApplicationType @default(IN_APP)
+  externalApplyUrl  String?
+  published         Boolean         @default(false)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  organizer         User            @relation("OrganizerEvents", fields: [organizerId], references: [id], onDelete: Cascade)
+  applications      Application[]
+  reports           EventReport[]
+  messageThreads    MessageThread[]
+}
+
+model EventReport {
+  id             String   @id @default(cuid())
+  eventId        String
+  reporterUserId String
+  reason         String
+  status         String   @default("OPEN")
+  createdAt      DateTime @default(now())
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  reporter       User     @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+}
+
+model SavedSearch {
+  id           String    @id @default(cuid())
+  vendorUserId String
+  filters      Json
+  frequency    Frequency
+  lastSentAt   DateTime?
+  createdAt    DateTime  @default(now())
+  vendor       User      @relation(fields: [vendorUserId], references: [id], onDelete: Cascade)
+}
+
+model Application {
+  id           String    @id @default(cuid())
+  eventId       String
+  vendorUserId  String
+  status       AppStatus @default(PENDING)
+  answers      Json
+  attachments  Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  event        Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  vendor       User      @relation(fields: [vendorUserId], references: [id], onDelete: Cascade)
+  thread       MessageThread?
+
+  @@unique([eventId, vendorUserId])
+}
+
+model MessageThread {
+  id            String       @id @default(cuid())
+  eventId       String
+  applicationId String?      @unique
+  createdAt     DateTime     @default(now())
+  event         Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  application   Application? @relation(fields: [applicationId], references: [id])
+  messages      Message[]
+}
+
+model Message {
+  id        String        @id @default(cuid())
+  threadId  String
+  senderId  String
+  content   String
+  createdAt DateTime      @default(now())
+  thread    MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender    User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id               String   @id @default(cuid())
+  userId           String
+  type             String
+  stripeCustomerId String?
+  stripeSubId      String?
+  status           String
+  currentPeriodEnd DateTime?
+  createdAt        DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
